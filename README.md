@@ -16,9 +16,9 @@ The source data comes from the OLMo 2 DOLMino mix released by the Allen Institut
 
 - **Source data (`sources/`).** The source data covers six domains. DCLM is split into 18 gzip shards. [Source files](https://huggingface.co/datasets/openmuse/RegMix-MT-Datasets/tree/main/sources)
 - **Prepared mixtures (`dataset_bin/`).** This directory contains training data for selected mixture configurations. Each dataset follows the domain proportions of its configuration. [Prepared files](https://huggingface.co/datasets/openmuse/RegMix-MT-Datasets/tree/main/dataset_bin)
-- **Dataset manifest (`dataset_info.json`).** Steps 2 and 4 generate a manifest that maps dataset names to their training and evaluation files.
+- **Dataset manifest (`dataset_info.json`).** Steps 2 and 5 generate a manifest that maps dataset names to their training and evaluation files.
 
-To train on the prepared `r2006` mixture, go directly to [Step 4](#4-train-the-360m-1b-17b-and-8b-models).
+To train on the prepared `r2006` mixture, go directly to [Step 5](#5-train-the-360m-1b-17b-and-8b-models).
 
 ## How to run
 
@@ -40,20 +40,28 @@ Download the [source data from Hugging Face](https://huggingface.co/datasets/ope
 bash proxy/train_512.sh
 ```
 
-### 3. Fit the regressors and select a mixture
+### 3. Score the 512 mixtures with the trained 135M models
 
-Run this command to test regression fitting and mixture selection on the synthetic data in `data/demo/`. For reproduction, use your measured proxy CSVs and `output/proxy_dataset_info.json`.
+Use the checkpoints from Step 2 to measure Math NLL and the five general-domain validation losses. [Evaluation data setup](TRAINING.md#score-the-proxy-mixtures)
+
+```bash
+bash proxy/score_mixtures.sh /path/to/OpenMathInstruct-2-sample /path/to/domain-validation
+```
+
+### 4. Fit the regressors and select a mixture
+
+Fit the regressors on the scores from Step 3. The regressors score 100,000 candidate mixtures. Stages 1 and 2 select the final mixture.
 
 ```bash
 python proxy/train/regmix_train.py \
-  --nll_path data/demo/nll.csv \
-  --loss_path data/demo/loss.csv \
-  --dataset_info data/demo/dataset_info.json \
-  --output_dir output/regmix-demo \
+  --nll_path output/proxy-scores/nll.csv \
+  --loss_path output/proxy-scores/loss.csv \
+  --dataset_info output/proxy_dataset_info.json \
+  --output_dir output/regmix \
   --single_pool
 ```
 
-### 4. Train the 360M, 1B, 1.7B, and 8B models
+### 5. Train the 360M, 1B, 1.7B, and 8B models
 
 Download [the prepared r2006 mixture](https://huggingface.co/datasets/openmuse/RegMix-MT-Datasets/tree/main/dataset_bin/sample_r2006) to `output/target-data/dataset_bin/sample_r2006/optimal.jsonl`. Train each model with seeds 42, 123, and 456.
 

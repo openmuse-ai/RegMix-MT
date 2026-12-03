@@ -18,24 +18,33 @@ Follow [README Steps 1 and 2](README.md#1-generate-512-data-mixtures). Step 1 wr
 
 Add `--dry-run` to `bash proxy/train_512.sh` to check the launch commands. The released proxy script uses one GPU and 125 steps. This gives about 524M nominal token slots per run. The paper reports a 1B-token budget.
 
+## Score the proxy mixtures
+
+Run [README Step 3](README.md#3-score-the-512-mixtures-with-the-trained-135m-models) with two local datasets.
+
+- The held-out OpenMathInstruct-2 reasoning subset must be a Hugging Face Dataset saved with `save_to_disk`. It must contain `problem` and `generated_solution` columns.
+- The general validation directory must contain a LLaMA-Factory `dataset_info.json` with these entries: `dclm-val`, `flan-val`, `stackexchange-val`, `pes2o-val`, and `wiki-val`.
+
+The scorer reads checkpoints from `proxy/saves/`. Set `PROXY_MODEL_DIR` to use a different directory. The scorer writes `output/proxy-scores/nll.csv` and `output/proxy-scores/loss.csv`.
+
 ## Fit the regressors and select a mixture
 
-Collect Math NLL and domain losses from the 512 proxy runs. Use the CSV formats in [data/demo](data/demo/).
+Use [README Step 4](README.md#4-fit-the-regressors-and-select-a-mixture) with the scores from Step 3. To test the command with synthetic inputs, run:
 
 ```bash
 python proxy/train/regmix_train.py \
-  --nll_path /path/to/proxy-math-nll.csv \
-  --loss_path /path/to/proxy-domain-loss.csv \
-  --dataset_info output/proxy_dataset_info.json \
-  --output_dir output/regmix \
+  --nll_path data/demo/nll.csv \
+  --loss_path data/demo/loss.csv \
+  --dataset_info data/demo/dataset_info.json \
+  --output_dir output/regmix-demo \
   --single_pool
 ```
 
-The script fits two LightGBM models. The models score one pool of 100,000 mixtures. Stage 1 filters for at least 30% DCLM and keeps the top 10% by predicted Math NLL. Stage 2 selects the candidate with the lowest predicted General Loss. The script saves the mixture to `output/regmix/single_pool_mixture.json`.
+The script fits two LightGBM models. The models score one pool of 100,000 mixtures. Stage 1 filters for at least 30% DCLM and keeps the top 10% by predicted Math NLL. Stage 2 selects the candidate with the lowest predicted General Loss. The README command saves the mixture to `output/regmix/single_pool_mixture.json`.
 
 ## Train the target models
 
-Follow [README Step 4](README.md#4-train-the-360m-1b-17b-and-8b-models). Use `--data` to select a local JSONL file. List the seeds after the file path. Set `CUDA_DEVICES` to choose the GPUs.
+Follow [README Step 5](README.md#5-train-the-360m-1b-17b-and-8b-models). Use `--data` to select a local JSONL file. List the seeds after the file path. Set `CUDA_DEVICES` to choose the GPUs.
 
 ## Lighteval evaluation
 
